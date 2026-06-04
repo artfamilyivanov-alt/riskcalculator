@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Risk Management Calculator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Montserrat:wght@400;600;700;800&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --gold: #F5C842; --bg: #0E0E0E; --surface: #161616;
+    --surface2: #1E1E1E; --border: #2A2A2A; --text: #F0EDE6; --muted: #6B6B6B;
+    --green: #3DBA7A; --red: #E05555; --orange: #E08C2A;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Montserrat', sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 16px; }
+  .wrap { width: 100%; max-width: 560px; }
+  h1 { font-size: 16px; font-weight: 800; margin-bottom: 4px; }
+  h1 span { color: var(--gold); }
+  .subtitle { font-size: 10px; color: var(--muted); font-family: 'Space Mono', monospace; margin-bottom: 16px; }
+
+  /* Mode tabs */
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
+  .tab { background: var(--surface); border: 1px solid var(--border); border-radius: 7px; color: var(--muted); font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 700; padding: 9px; cursor: pointer; transition: all 0.15s; text-align: center; }
+  .tab.active { background: var(--gold); border-color: var(--gold); color: #000; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field.full { grid-column: 1 / -1; }
+  label { font-size: 10px; color: var(--muted); font-family: 'Space Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; }
+  input[type="number"] {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 7px;
+    color: var(--text); font-family: 'Space Mono', monospace; font-size: 12px;
+    padding: 9px 10px; outline: none; transition: border-color 0.2s; width: 100%;
+    -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input:focus { border-color: var(--gold); }
+
+  .calc-btn { width: 100%; background: var(--gold); border: none; border-radius: 7px; color: #000; font-family: 'Montserrat', sans-serif; font-size: 13px; font-weight: 800; padding: 11px; cursor: pointer; transition: all 0.15s; text-transform: uppercase; letter-spacing: 0.05em; }
+  .calc-btn:hover { background: #ffd84d; }
+
+  .results { display: none; margin-top: 10px; }
+  .results.visible { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .result-item { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .result-item.highlight { border-color: rgba(245,200,66,0.3); background: rgba(245,200,66,0.06); }
+  .result-item.danger { border-color: rgba(224,85,85,0.3); background: rgba(224,85,85,0.06); }
+  .result-item.full { grid-column: 1 / -1; }
+  .result-label { font-size: 9px; color: var(--muted); font-family: 'Space Mono', monospace; text-transform: uppercase; margin-bottom: 4px; }
+  .result-value { font-size: 20px; font-weight: 800; }
+  .result-value.gold { color: var(--gold); }
+  .result-value.green { color: var(--green); }
+  .result-value.red { color: var(--red); }
+  .result-value.orange { color: var(--orange); }
+  .result-sub { font-size: 9px; color: var(--muted); font-family: 'Space Mono', monospace; margin-top: 2px; }
+
+  /* Status bar */
+  .status-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 8px; }
+  .status-bar-label { font-size: 9px; color: var(--muted); font-family: 'Space Mono', monospace; text-transform: uppercase; margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .bar-bg { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease, background 0.5s ease; }
+
+  /* Alert */
+  .alert { border-radius: 8px; padding: 10px 12px; font-size: 10px; font-family: 'Space Mono', monospace; margin-top: 8px; display: none; line-height: 1.5; }
+  .alert.visible { display: block; }
+  .alert.warning { background: rgba(224,140,42,0.08); border: 1px solid rgba(224,140,42,0.3); color: var(--orange); }
+  .alert.danger { background: rgba(224,85,85,0.08); border: 1px solid rgba(224,85,85,0.3); color: var(--red); }
+  .alert.safe { background: rgba(61,186,122,0.08); border: 1px solid rgba(61,186,122,0.3); color: var(--green); }
+
+  /* Section divider */
+  .divider { height: 1px; background: var(--border); margin: 14px 0; }
+  .section-title { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px; }
+
+  /* PropFirm specific */
+  .propfirm-section { display: none; }
+  .propfirm-section.visible { display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Risk <span>Management</span> Calculator</h1>
+  <div class="subtitle">// daily loss limit & trade management</div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="setMode('normal')">👤 Normal Trader</button>
+    <button class="tab" onclick="setMode('propfirm')">🏢 Prop Firm</button>
+  </div>
+
+  <div class="grid">
+    <div class="field">
+      <label>Account Balance ($)</label>
+      <input type="number" id="balance" value="10000" min="1">
+    </div>
+    <div class="field">
+      <label>Risk Per Trade (%)</label>
+      <input type="number" id="risk-per-trade" value="1" min="0.1" max="10" step="0.1">
+    </div>
+    <div class="field">
+      <label>Daily Loss Limit (%)</label>
+      <input type="number" id="daily-loss-limit" value="3" min="0.1" max="20" step="0.1">
+    </div>
+    <div class="field">
+      <label>Loss So Far Today ($)</label>
+      <input type="number" id="loss-today" value="0" min="0" step="1">
+    </div>
+  </div>
+
+  <!-- PropFirm specific fields -->
+  <div class="propfirm-section" id="propfirm-fields">
+    <div class="divider"></div>
+    <div class="section-title">Prop Firm Rules</div>
+    <div class="grid">
+      <div class="field">
+        <label>Max Daily Loss (%)</label>
+        <input type="number" id="pf-max-daily" value="5" min="0.1" step="0.1">
+      </div>
+      <div class="field">
+        <label>Max Total Drawdown (%)</label>
+        <input type="number" id="pf-max-drawdown" value="10" min="0.1" step="0.1">
+      </div>
+      <div class="field">
+        <label>Current Drawdown (%)</label>
+        <input type="number" id="pf-current-drawdown" value="0" min="0" step="0.1">
+      </div>
+      <div class="field">
+        <label>Profit Target (%)</label>
+        <input type="number" id="pf-target" value="10" min="0.1" step="0.1">
+      </div>
+      <div class="field full">
+        <label>Current Profit (%)</label>
+        <input type="number" id="pf-current-profit" value="0" min="0" step="0.1">
+      </div>
+    </div>
+  </div>
+
+  <button class="calc-btn" onclick="calculate()" style="margin-top: 4px;">Calculate</button>
+
+  <div class="results" id="results">
+    <div style="margin-top: 14px;">
+      <div class="result-grid">
+        <div class="result-item highlight">
+          <div class="result-label">Max Trades Today</div>
+          <div class="result-value gold" id="max-trades">0</div>
+          <div class="result-sub" id="max-trades-sub">trades remaining</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">Trades Remaining</div>
+          <div class="result-value green" id="trades-remaining">0</div>
+          <div class="result-sub">before daily limit</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">Daily Loss Limit ($)</div>
+          <div class="result-value red" id="daily-limit-usd">$0</div>
+          <div class="result-sub" id="daily-limit-pct">of account</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">Remaining Budget ($)</div>
+          <div class="result-value orange" id="remaining-budget">$0</div>
+          <div class="result-sub">can still lose today</div>
+        </div>
+        <div class="result-item full">
+          <div class="result-label">Risk Per Trade ($)</div>
+          <div class="result-value" id="risk-usd">$0</div>
+          <div class="result-sub" id="risk-sub">per trade</div>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <div class="status-bar-label">
+          <span>Daily Loss Used</span>
+          <span id="loss-pct-used">0%</span>
+        </div>
+        <div class="bar-bg">
+          <div class="bar-fill" id="loss-bar" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- PropFirm Results -->
+      <div class="propfirm-section" id="propfirm-results">
+        <div class="divider"></div>
+        <div class="section-title">Prop Firm Status</div>
+        <div class="result-grid">
+          <div class="result-item">
+            <div class="result-label">Drawdown Used</div>
+            <div class="result-value red" id="pf-drawdown-used">0%</div>
+            <div class="result-sub" id="pf-drawdown-remaining-text">remaining</div>
+          </div>
+          <div class="result-item">
+            <div class="result-label">Profit Progress</div>
+            <div class="result-value green" id="pf-profit-progress">0%</div>
+            <div class="result-sub" id="pf-profit-remaining-text">to target</div>
+          </div>
+        </div>
+        <div class="status-bar" style="margin-top: 8px;">
+          <div class="status-bar-label">
+            <span>Drawdown Risk</span>
+            <span id="pf-drawdown-pct">0%</span>
+          </div>
+          <div class="bar-bg">
+            <div class="bar-fill" id="pf-drawdown-bar" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="status-bar" style="margin-top: 8px;">
+          <div class="status-bar-label">
+            <span>Profit Target</span>
+            <span id="pf-profit-pct">0%</span>
+          </div>
+          <div class="bar-bg">
+            <div class="bar-fill" id="pf-profit-bar" style="width:0%; background: var(--green);"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert" id="alert"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentMode = 'normal';
+
+  function setMode(mode) {
+    currentMode = mode;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    event.target.classList.add('active');
+    const pfFields = document.getElementById('propfirm-fields');
+    const pfResults = document.getElementById('propfirm-results');
+    if (mode === 'propfirm') {
+      pfFields.classList.add('visible');
+      pfResults.classList.add('visible');
+    } else {
+      pfFields.classList.remove('visible');
+      pfResults.classList.remove('visible');
+    }
+    document.getElementById('results').classList.remove('visible');
+  }
+
+  function calculate() {
+    const balance = parseFloat(document.getElementById('balance').value);
+    const riskPct = parseFloat(document.getElementById('risk-per-trade').value);
+    const dailyLossPct = parseFloat(document.getElementById('daily-loss-limit').value);
+    const lossToday = parseFloat(document.getElementById('loss-today').value) || 0;
+
+    const riskUSD = (balance * riskPct) / 100;
+    const dailyLimitUSD = (balance * dailyLossPct) / 100;
+    const remainingBudget = Math.max(0, dailyLimitUSD - lossToday);
+    const maxTrades = Math.floor(dailyLimitUSD / riskUSD);
+    const tradesRemaining = Math.max(0, Math.floor(remainingBudget / riskUSD));
+    const lossPctUsed = Math.min((lossToday / dailyLimitUSD) * 100, 100);
+
+    document.getElementById('max-trades').textContent = maxTrades;
+    document.getElementById('max-trades-sub').textContent = `based on ${riskPct}% risk`;
+    document.getElementById('trades-remaining').textContent = tradesRemaining;
+    document.getElementById('daily-limit-usd').textContent = '$' + dailyLimitUSD.toFixed(2);
+    document.getElementById('daily-limit-pct').textContent = dailyLossPct + '% of account';
+    document.getElementById('remaining-budget').textContent = '$' + remainingBudget.toFixed(2);
+    document.getElementById('risk-usd').textContent = '$' + riskUSD.toFixed(2);
+    document.getElementById('risk-sub').textContent = riskPct + '% of $' + balance.toLocaleString();
+    document.getElementById('loss-pct-used').textContent = lossPctUsed.toFixed(0) + '%';
+
+    const bar = document.getElementById('loss-bar');
+    bar.style.width = lossPctUsed + '%';
+    if (lossPctUsed < 50) bar.style.background = '#3DBA7A';
+    else if (lossPctUsed < 80) bar.style.background = '#E08C2A';
+    else bar.style.background = '#E05555';
+
+    const alert = document.getElementById('alert');
+    alert.className = 'alert';
+    if (tradesRemaining === 0) {
+      alert.textContent = '🛑 STOP TRADING — Daily loss limit reached. Protect your account and come back tomorrow.';
+      alert.classList.add('visible', 'danger');
+    } else if (lossPctUsed >= 80) {
+      alert.textContent = '⚠️ WARNING — You are close to your daily limit. Consider stopping for today.';
+      alert.classList.add('visible', 'warning');
+    } else if (tradesRemaining <= 1) {
+      alert.textContent = '⚠️ Only 1 trade remaining today. Make it count or stop here.';
+      alert.classList.add('visible', 'warning');
+    } else {
+      alert.textContent = '✅ You are within safe risk parameters. Stay disciplined.';
+      alert.classList.add('visible', 'safe');
+    }
+
+    if (currentMode === 'propfirm') {
+      const pfMaxDaily = parseFloat(document.getElementById('pf-max-daily').value);
+      const pfMaxDrawdown = parseFloat(document.getElementById('pf-max-drawdown').value);
+      const pfCurrentDrawdown = parseFloat(document.getElementById('pf-current-drawdown').value) || 0;
+      const pfTarget = parseFloat(document.getElementById('pf-target').value);
+      const pfCurrentProfit = parseFloat(document.getElementById('pf-current-profit').value) || 0;
+
+      const drawdownRemaining = Math.max(0, pfMaxDrawdown - pfCurrentDrawdown);
+      const profitRemaining = Math.max(0, pfTarget - pfCurrentProfit);
+      const drawdownPct = Math.min((pfCurrentDrawdown / pfMaxDrawdown) * 100, 100);
+      const profitPct = Math.min((pfCurrentProfit / pfTarget) * 100, 100);
+
+      document.getElementById('pf-drawdown-used').textContent = pfCurrentDrawdown.toFixed(1) + '%';
+      document.getElementById('pf-drawdown-remaining-text').textContent = drawdownRemaining.toFixed(1) + '% remaining';
+      document.getElementById('pf-profit-progress').textContent = pfCurrentProfit.toFixed(1) + '%';
+      document.getElementById('pf-profit-remaining-text').textContent = profitRemaining.toFixed(1) + '% to target';
+      document.getElementById('pf-drawdown-pct').textContent = drawdownPct.toFixed(0) + '%';
+      document.getElementById('pf-profit-pct').textContent = profitPct.toFixed(0) + '%';
+
+      const drawdownBar = document.getElementById('pf-drawdown-bar');
+      drawdownBar.style.width = drawdownPct + '%';
+      if (drawdownPct < 50) drawdownBar.style.background = '#3DBA7A';
+      else if (drawdownPct < 80) drawdownBar.style.background = '#E08C2A';
+      else drawdownBar.style.background = '#E05555';
+
+      document.getElementById('pf-profit-bar').style.width = profitPct + '%';
+
+      if (drawdownPct >= 90) {
+        alert.textContent = '🛑 DANGER — Drawdown critical! 1 bad trade can fail your challenge. STOP NOW.';
+        alert.className = 'alert visible danger';
+      } else if (pfCurrentProfit >= pfTarget) {
+        alert.textContent = '🎉 TARGET REACHED! Consider requesting a payout or stopping to protect your profit.';
+        alert.className = 'alert visible safe';
+      }
+    }
+
+    document.getElementById('results').classList.add('visible');
+  }
+</script>
+</body>
+</html>
